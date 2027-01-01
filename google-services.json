@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "993556800991",
+    "project_id": "jv-chat-2a61e",
+    "storage_bucket": "jv-chat-2a61e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:993556800991:android:78ba0134bc3af342b0506a",
+        "android_client_info": {
+          "package_name": "com.jvchat.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6ENwXiqLTGBJPAihd3IklujIKb8yho4g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
