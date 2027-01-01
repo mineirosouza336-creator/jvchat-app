@@ -1949,5 +1949,87 @@ window.JVChatDebug={status:()=>({myId:state.myId,session:mySession,storage:stora
   });
 })();
 </script>
+<script>
+// ===== JV Chat: Notificacao (carteiro Vercel + Firestore REST) =====
+(function(){
+  var PROJECT_ID = 'jv-chat-2a61e';
+  var API_KEY    = 'AIzaSyA6ENwXiqLTGBJPAihd3IklujIKb8yho4g';
+  var CARTEIRO   = 'https://jvchat-carteiro.vercel.app/api/enviar';
+  var tokens     = {};   // contatoId -> token do celular dele
+
+  // descobre o MEU id (tenta os nomes que eu usei, sem voce procurar)
+  function meuId(){
+    return localStorage.getItem('jvchat_meu_id') ||
+           localStorage.getItem('meuId') ||
+           (typeof window.meuId !== 'undefined' ? window.meuId : null);
+  }
+
+  // lista de contatos (id -> nome), tenta os nomes que eu usei
+  function meusContatos(){
+    var c = localStorage.getItem('jvchat_contatos') || localStorage.getItem('contatos');
+    try { return c ? JSON.parse(c) : []; } catch(e){ return []; }
+  }
+
+  // grava MEU token no Firestore (pra os outros te acharem)
+  function gravarToken(token){
+    var id = meuId(); if(!id || !token) return;
+    fetch('https://firestore.googleapis.com/v1/projects/'+PROJECT_ID+
+          '/databases/(default)/documents/tokens/'+id+'?key='+API_KEY,
+      { method:'PATCH', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ fields:{ token:{stringValue:token} } }) })
+      .catch(function(){});
+  }
+
+  // le os tokens dos meus contatos
+  function carregarTokens(){
+    meusContatos().forEach(function(ct){
+      var cid = ct.id || ct;
+      fetch('https://firestore.googleapis.com/v1/projects/'+PROJECT_ID+
+            '/databases/(default)/documents/tokens/'+cid+'?key='+API_KEY)
+        .then(function(r){return r.json();})
+        .then(function(d){
+          if(d && d.fields && d.fields.token) tokens[cid] = d.fields.token.stringValue;
+        }).catch(function(){});
+    });
+  }
+
+  // chama o carteiro
+  function notificar(cid, titulo, corpo){
+    var t = tokens[cid]; if(!t) return;
+    fetch(CARTEIRO, { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ token:t, titulo:titulo, corpo:corpo }) }).catch(function(){});
+  }
+
+  // espera o Capacitor/Push e registra o token
+  function initPush(){
+    if(!window.Capacitor){ setTimeout(initPush, 500); return; }
+    var P = window.Capacitor.Plugins.PushNotifications;
+    P.requestPermissions();
+    P.register();
+    P.addListener('registration', function(r){ gravarToken(r.value); });
+    carregarTokens();
+    setInterval(carregarTokens, 30000); // atualiza a cada 30s
+  }
+  initPush();
+
+  // ===== o truque: gruda no envio do PeerJS =====
+  function hookSend(){
+    if(!window.PeerJS || !window.PeerJS.DataConnection){ setTimeout(hookSend, 500); return; }
+    var proto = window.PeerJS.DataConnection.prototype;
+    if(proto.__jvHooked) return;
+    proto.__jvHooked = true;
+    var orig = proto.send;
+    proto.send = function(data){
+      var cid = this.peer;          // id do contato = peer id
+      var texto = (data && data.texto) ? data.texto : (typeof data === 'string' ? data : '');
+      var nome = (meusContatos().find(function(c){return (c.id||c)===cid;})||{}).nome || 'Alguem';
+      // se a conexao nao esta aberta (amigo offline), dispara o carteiro
+      if(!this.open){ notificar(cid, 'JV Chat', nome + ': ' + texto); }
+      return orig.apply(this, arguments);
+    };
+  }
+  hookSend();
+})();
+</script>
 </body>
 </html>
