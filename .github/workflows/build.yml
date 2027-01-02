@@ -29,6 +29,21 @@ jobs:
       - name: Copy google-services.json
         run: cp google-services.json android/app/
 
+      - name: Generate custom icon
+        run: |
+          if [ -f resources/icon.png ]; then
+            for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              case $d in
+                mdpi) s=48;; hdpi) s=72;; xhdpi) s=96;; xxhdpi) s=144;; xxxhdpi) s=192;;
+              esac
+              convert resources/icon.png -resize ${s}x${s} android/app/src/main/res/mipmap-$d/ic_launcher.png
+              convert resources/icon.png -resize ${s}x${s} android/app/src/main/res/mipmap-$d/ic_launcher_round.png
+            done
+            echo "Icones customizados gerados!"
+          else
+            echo "AVISO: resources/icon.png nao encontrado, usando icone padrao."
+          fi
+
       - name: Inject permissions into AndroidManifest.xml
         run: python3 scripts/fix-manifest.py
 
