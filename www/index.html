@@ -1916,5 +1916,85 @@ setInterval(function(){if(meuToken)fsGravar(meuToken)},21600000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){if(meuToken)fsGravar(meuToken);scan()}});
 })();
 </script>
+<script>
+// ===== JV Chat · Audio v4 (qualidade de voz + alto-falante/ouvido) =====
+(function(){
+'use strict';
+/* 1) Gravacao com qualidade melhor: bitrate alto e sem filtro que abafa a voz */
+var OrigMR = window.MediaRecorder;
+if (OrigMR) {
+  function PatchedMR(stream, opts) {
+    opts = opts || {};
+    if (opts.audioBitsPerSecond == null) opts.audioBitsPerSecond = 96000;
+    return new OrigMR(stream, opts);
+  }
+  PatchedMR.prototype = OrigMR.prototype;
+  PatchedMR.isTypeSupported = function(t){ return OrigMR.isTypeSupported(t); };
+  window.MediaRecorder = PatchedMR;
+}
+var origGUM = navigator.mediaDevices && navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+if (origGUM) {
+  navigator.mediaDevices.getUserMedia = function(c) {
+    if (c && c.audio === true) {
+      c = { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false }, video: false };
+    }
+    return origGUM(c);
+  };
+}
+/* 2) Ponte com o plugin nativo de audio (so existe dentro do APK) */
+window.JVAudio = {
+  nativo: function(){ return !!(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.AudioMode); },
+  mode: function(m){ if (this.nativo()) Capacitor.Plugins.AudioMode.setMode({ mode: m }).catch(function(){}); },
+  speaker: function(on){ if (this.nativo()) Capacitor.Plugins.AudioMode.setSpeaker({ on: !!on }).catch(function(){}); return this.nativo(); }
+};
+/* 3) Mensagem de voz toca sempre no som normal do celular (modo normal, volume cheio) */
+var OrigAudio = window.Audio;
+window.Audio = function(src) {
+  var a = (src === undefined) ? new OrigAudio() : new OrigAudio(src);
+  a.volume = 1;
+  if (window.JVAudio) JVAudio.mode('normal');
+  return a;
+};
+window.Audio.prototype = OrigAudio.prototype;
+/* 4) Chamada: modo comunicacao + botao vivo-voz/ouvido injetado na tela */
+var speakerOn = false, estava = false;
+function injetarBotao() {
+  var bar = document.querySelector('#callActive .callbtns');
+  if (!bar || document.getElementById('caSpeaker')) return;
+  var b = document.createElement('button');
+  b.id = 'caSpeaker'; b.className = 'off'; b.title = 'Som no ouvido';
+  b.textContent = '🎧';
+  b.onclick = function(){ speakerOn = !speakerOn; JVAudio.speaker(speakerOn); atualizaBotao(); };
+  bar.insertBefore(b, bar.lastElementChild);
+}
+function atualizaBotao() {
+  var b = document.getElementById('caSpeaker');
+  if (!b) return;
+  b.textContent = speakerOn ? '🔊' : '🎧';
+  b.className = speakerOn ? 'on' : 'off';
+  b.title = speakerOn ? 'Alto-falante ligado' : 'Som no ouvido';
+}
+function chamadaAtiva(){ var el = document.getElementById('callActive'); return !!el && el.classList.contains('open'); }
+function ehVideo(){ var c = document.getElementById('caCam'); return !!c && !c.classList.contains('hidden'); }
+setInterval(function(){
+  var ativa = chamadaAtiva();
+  if (ativa && !estava) {
+    estava = true;
+    JVAudio.mode('call');
+    speakerOn = ehVideo();
+    JVAudio.speaker(speakerOn);
+    injetarBotao(); atualizaBotao();
+  } else if (!ativa && estava) {
+    estava = false;
+    speakerOn = false;
+    JVAudio.speaker(false);
+    JVAudio.mode('normal');
+    var b = document.getElementById('caSpeaker'); if (b) b.remove();
+  } else if (ativa) {
+    injetarBotao(); atualizaBotao();
+  }
+}, 500);
+})();
+</script>
 </body>
 </html>
