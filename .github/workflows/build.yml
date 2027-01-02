@@ -32,6 +32,9 @@ jobs:
       - name: Generate custom icon
         run: |
           if [ -f resources/icon.png ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq imagemagick
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
             for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
               case $d in
                 mdpi) s=48;; hdpi) s=72;; xhdpi) s=96;; xxhdpi) s=144;; xxxhdpi) s=192;;
@@ -43,6 +46,12 @@ jobs:
           else
             echo "AVISO: resources/icon.png nao encontrado, usando icone padrao."
           fi
+
+      - name: Set version auto increment
+        run: |
+          sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.0.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Inject permissions into AndroidManifest.xml
         run: python3 scripts/fix-manifest.py
