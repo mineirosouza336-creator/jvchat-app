@@ -56,10 +56,19 @@ jobs:
             echo "AVISO: resources/icon.png nao encontrado, usando icone padrao."
           fi
 
-      - name: Set version auto increment
+      - name: Set version using timestamp
         run: |
-          sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"1.0.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
+          VERSION_CODE=$(date +%s)
+          VERSION_NAME="1.0.$VERSION_CODE"
+          echo "Usando versionCode: $VERSION_CODE"
+          echo "Usando versionName: $VERSION_NAME"
+          
+          # Substitui no build.gradle do app
+          sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"$VERSION_NAME\"/" android/app/build.gradle
+          
+          # Mostra o resultado
+          echo "=== build.gradle após modificação ==="
           grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Inject permissions into AndroidManifest.xml
