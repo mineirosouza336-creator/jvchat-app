@@ -1164,7 +1164,7 @@ function tickHtml(m){if(m.from!=='me'||m.kind==='system')return'';return' '+(m.s
 function linkify(t){return esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--cyan)">$1</a>')}
 function fileIcon(n){const e=((n||'').split('.').pop()||'').toLowerCase();if(['zip','rar','7z'].includes(e))return'🗜';if(['apk','exe'].includes(e))return'📦';if(['mp3','wav','ogg','m4a'].includes(e))return'🎵';if(e==='pdf')return'📕';if(['doc','docx','txt'].includes(e))return'📄';return'📁'}
 function waveBars(mid){let h=0;for(const c of mid)h=(h*33+c.charCodeAt(0))%997;let s='';for(let i=0;i<26;i++){h=(h*73+41)%997;s+='<i style="height:'+(6+h%22)+'px"></i>'}return s}
-/* ---------- player de áudio (duração real da gravação) ---------- */
+/* ---------- player de áudio (CORRIGIDO p/ APK: toca via dados embutidos + erro detalhado) ---------- */
 const player={mid:null,audio:null};
 function audioUI(mid){
 if(!mid||player.mid!==mid)return;
@@ -1182,20 +1182,24 @@ if(b)b.textContent=a.paused?'▶':'⏸';
 async function playAudio(mid){
 const m=msgOf(active,mid);if(!m||!m.done)return;
 if(player.mid===mid&&player.audio){
-if(player.audio.paused)player.audio.play().catch(()=>toast('Toque em ▶ de novo para ouvir.'));
-else player.audio.pause();
+if(player.audio.paused){player.audio.play().catch(()=>toast('Toque em ▶ de novo para ouvir.'))}else player.audio.pause();
 audioUI(mid);return}
 if(player.audio){try{player.audio.pause()}catch(e){}player.audio=null}
-const u=await blobUrl(mid);
+const bl=await getBlob(mid);
+if(!bl){toast('Áudio indisponível neste aparelho.');sfx('err');return}
+let u=null;
+if(bl.size<=8388608){try{u='data:'+(bl.type||'audio/webm')+';base64,'+b64(new Uint8Array(await bl.arrayBuffer()))}catch(e){u=null}}
+if(!u)u=await blobUrl(mid);
 if(!u){toast('Áudio indisponível neste aparelho.');sfx('err');return}
-const a=new Audio(u);a.preload='auto';
+const a=new Audio();a.preload='auto';a.src=u;
+a.onerror=()=>toast('⚠️ Este aparelho não decodifica este áudio (código '+((a.error&&a.error.code)||'?')+'). Me mande esse número.');
 player.mid=mid;player.audio=a;
 a.ontimeupdate=()=>audioUI(mid);
 a.onloadedmetadata=()=>audioUI(mid);
 a.onplay=()=>audioUI(mid);
 a.onpause=()=>audioUI(mid);
 a.onended=()=>{const f=document.querySelector('[data-wave="'+mid+'"]');if(f)f.style.width='0';player.mid=null;player.audio=null;dirtyC=true;renderIfDirty()};
-a.play().catch(()=>toast('Toque em ▶ para ouvir.'));
+try{await a.play()}catch(er){toast('⚠️ Áudio não tocou: '+(er&&er.name||'erro')+'. Toque em ▶ de novo.')}
 audioUI(mid);
 }
 function bubbleHtml(m,fid){
@@ -1586,7 +1590,7 @@ h+='<button data-velha="'+i+'" class="'+(v||'')+(wl?' winline':'')+'"'+(can?'':'
 }
 return h+'</div>';
 }
-/* ---------- XADREZ v2 NA TELA: brancas sempre embaixo, glifos cheios, capturadas ---------- */
+/* ---------- XADREZ v2 NA TELA ---------- */
 const GLYPH={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 function capGlyph(t,color){return'<span style="font-size:16px;line-height:1;'+(color==='w'?'color:#f4f7ff;text-shadow:0 1px 2px #000c':'color:#0b0f14;text-shadow:0 0 2px #9fb2c8')+'">'+GLYPH[t]+'</span>'}
 function capTray(list,color){if(!list||!list.length)return'<span class="muted">—</span>';return list.map(t=>capGlyph(t,color)).join(' ')}
