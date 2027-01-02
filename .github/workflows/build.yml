@@ -32,6 +32,9 @@ jobs:
       - name: Copy google-services.json
         run: cp google-services.json android/app/
 
+      - name: Install native audio plugin
+        run: python3 scripts/fix-audio.py
+
       - name: Fix Gradle for Firebase
         run: python3 scripts/fix-gradle.py
 
