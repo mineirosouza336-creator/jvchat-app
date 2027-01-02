@@ -20,6 +20,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Ensure Push Notifications plugin
+        run: npm install @capacitor/push-notifications@$(node -p "require('@capacitor/core/package.json').version.split('.')[0]")
+
       - name: Install Capacitor CLI globally
         run: npm install -g @capacitor/cli
 
@@ -28,6 +31,9 @@ jobs:
 
       - name: Copy google-services.json
         run: cp google-services.json android/app/
+
+      - name: Fix Gradle for Firebase
+        run: python3 scripts/fix-gradle.py
 
       - name: Generate custom icon
         run: |
